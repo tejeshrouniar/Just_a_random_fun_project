@@ -1,70 +1,134 @@
-import { Link, useLocation } from 'react-router-dom';
-import { useShatter } from '../components/ShatterContext';
-import SolarSystem from '../components/SolarSystem';
-import { planetPortrait } from '../lib/spaceArt';
+import { useEffect, useRef, useCallback } from 'react';
+import { Link } from 'react-router-dom';
+import { motion } from 'framer-motion';
+import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { ArrowRight, Sun as SunIcon } from 'lucide-react';
+import { useReducedMotion } from '../lib/useReducedMotion';
 
-const PLANETS = [
-  { name: 'Mercury', kind: 'mercury', one: 'Scorched, cratered, fastest around the Sun.' },
-  { name: 'Venus', kind: 'venus', one: 'Thick, toxic world hotter than Mercury.' },
-  { name: 'Earth', kind: 'earth', one: 'Our blue home — oceans, life, one moon.' },
-  { name: 'Mars', kind: 'mars', one: 'The red planet, tallest volcano in the system.' },
-  { name: 'Jupiter', kind: 'jupiter', one: 'Giant of swirling storms and many moons.' },
-  { name: 'Saturn', kind: 'saturn', one: 'Famous for its vast, icy rings.' },
-  { name: 'Uranus', kind: 'uranus', one: 'Ice giant spinning on its side.' },
-  { name: 'Neptune', kind: 'neptune', one: 'Deep blue winds at the system edge.' },
-];
+gsap.registerPlugin(ScrollTrigger);
 
+/* Landing page: hero intro, scaled planet facts, scroll-linked reveals. */
 export default function Home() {
-  const { goTo } = useShatter();
-  const go = (p: string) => (e: React.MouseEvent) => { e.preventDefault(); goTo(p); };
+  const { reduced } = useReducedMotion();
+  const heroRef = useRef<HTMLHeadingElement>(null);
+  const introRef = useRef<HTMLParagraphElement>(null);
+  const ctaRef = useRef<HTMLAnchorElement>(null);
+  const cardRefs = useRef<(HTMLDivElement | null)[]>([]);
+
+  useEffect(() => {
+    if (reduced) return;
+
+    const tl = gsap.timeline();
+    tl.from(heroRef.current, {
+      opacity: 0,
+      y: 30,
+      duration: 0.8,
+      ease: 'power3.out',
+    })
+      .from(
+        introRef.current,
+        { opacity: 0, y: 20, duration: 0.6, ease: 'power3.out' },
+        '-=0.4'
+      )
+      .from(
+        ctaRef.current,
+        { opacity: 0, y: 20, duration: 0.6, ease: 'power3.out' },
+        '-=0.3'
+      );
+
+    // Scroll-linked reveals for each fact card.
+    cardRefs.current.forEach((el) => {
+      if (!el) return;
+      gsap.from(el, {
+        scrollTrigger: {
+          trigger: el,
+          start: 'top 85%',
+          toggleActions: 'play none none reverse',
+        },
+        opacity: 0,
+        y: 40,
+        duration: 0.7,
+        ease: 'power3.out',
+      });
+    });
+
+    return () => {
+      tl.kill();
+      ScrollTrigger.getAll().forEach((t) => t.kill());
+    };
+  }, [reduced]);
+
+  const cards = useCallback(() => [
+    { name: 'Mercury', label: 'Smallest planet', pct: 38 },
+    { name: 'Mars', label: 'Half of Earth', pct: 53 },
+    { name: 'Venus', label: "Nearly Earth's size", pct: 95 },
+    { name: 'Earth', label: 'Our home', pct: 100 },
+    { name: 'Neptune', label: 'Nearly 4× Earth', pct: 388 },
+    { name: 'Uranus', label: 'About 4× Earth', pct: 400 },
+    { name: 'Saturn', label: 'About 9× Earth', pct: 945 },
+    { name: 'Jupiter', label: 'Largest planet', pct: 1097 },
+  ], []);
 
   return (
-    <div className="page">
+    <section className="home" aria-label="Home">
+      {/* Hero (overlays the canvas background handled by layout) */}
       <div className="hero">
-        <div className="hero-canvas-wrap" style={{ position: 'absolute', inset: 0, zIndex: 1, opacity: 0.9 }}>
-          <SolarSystem />
-        </div>
-        <div className="hero-ring" aria-hidden="true" />
-        <div className="hero-content">
-          <div className="hero-eyebrow">SPACE CORE · SOLAR SYSTEM</div>
-          <h1>Explore the <span style={{ color: 'var(--accent)' }}>Cosmos</span></h1>
-          <p>
-            Fly through a real 3D solar system with orbiting planets, an asteroid belt, and a patrol rocket.
-            Glass-shatter navigation, flashlight mode, and smooth scrolling.
-          </p>
-          <div className="hero-actions">
-            <button className="btn btn-primary" onClick={go('/planets')}>
-              Visit the Planets ▸
-            </button>
-            <button className="btn btn-outline" onClick={go('/missions')}>
-              Missions ▸
-            </button>
-          </div>
+        <motion.div
+          className="hero-badge"
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.2 }}
+        >
+          <SunIcon size={14} strokeWidth={1.6} /> Family-friendly · Interactive · Accessible
+        </motion.div>
+        <h1 ref={heroRef} className="hero-title">
+          Explore the <span className="hero-title-accent">solar system</span>
+        </h1>
+        <p ref={introRef} className="hero-intro">
+          An interactive 3D model of our cosmic neighborhood. Select any planet to
+          read facts sourced from NASA, or scroll to compare the worlds by size.
+        </p>
+        <div className="hero-actions">
+          <Link
+            ref={ctaRef}
+            to="/solar-system"
+            className="btn-hero"
+            aria-label="Open the 3D solar system"
+          >
+            Start exploring <ArrowRight size={18} strokeWidth={2} />
+          </Link>
         </div>
       </div>
 
-      <div className="section-head">
-        <div className="kicker">Orbiting bodies</div>
-        <h2>Eight worlds, one star</h2>
-        <p>From Mercury's scorched surface to Neptune's deep blue winds. Click any planet to open its full dossier.</p>
-      </div>
-
-      <div className="planet-grid">
-        {PLANETS.map((p) => (
-          <div key={p.name} className="planet-card" onClick={go('/planets')}>
-            <img src={planetPortrait(p.kind)} alt={p.name} style={{ width: '100%', height: 170, objectFit: 'cover', borderRadius: 12, border: '1px solid var(--line)', marginBottom: 0 }} />
-            <div className="planet-badge">{p.name.toUpperCase()}</div>
-            <h3>{p.name}</h3>
-            <p>{p.one}</p>
-            <div className="planet-meta">
-              <span>SOLAR</span>
-              <span>{p.name.toUpperCase()}</span>
+      {/* Scroll-linked size comparison section */}
+      <div className="compare">
+        <h2 className="section-title"> Worlds by size </h2>
+        <p className="section-intro">
+          Planets are shown in true relative size here (unlike the 3D scene, which
+          scales them for readability).
+        </p>
+        <div className="compare-grid">
+          {cards().map((w, i) => (
+            <div
+              key={w.name}
+              ref={(el) => {
+                cardRefs.current[i] = el;
+              }}
+              className="compare-card"
+            >
+              <div className="compare-name">{w.name}</div>
+              <div className="compare-bar">
+                <div
+                  className="compare-fill"
+                  style={{ width: `${w.pct}%` }}
+                />
+              </div>
+              <div className="compare-label">{w.label}</div>
             </div>
-          </div>
-        ))}
+          ))}
+        </div>
       </div>
-
-      <div style={{ height: 100 }} />
-    </div>
+    </section>
   );
 }
